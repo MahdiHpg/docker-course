@@ -38,14 +38,38 @@ def preprocess(text: str) -> str:
         return m.group(0)
     text = LINK_RE.sub(repl, text)
     text = re.sub(r"```mermaid\n(.*?)```", lambda m: f'<div class="mermaid">\n{m.group(1)}</div>', text, flags=re.S)
+    text = re.sub(r'<div\s+dir=["\']rtl["\']>', '<div dir="rtl" markdown="1">', text)
+    text = re.sub(r'<div\s+align=["\']center["\']>', '<div align="center" markdown="1">', text)
     text = text.replace("<details>", '<details markdown="1" open>')
     text = text.replace("<summary>", '<summary markdown="span">')
     return text
 
 
+
+CALLOUT_MAP = [
+    ("⚠", "callout-warn"),
+    ("💡", "callout-tip"),
+    ("🚨", "callout-danger"),
+    ("🔒", "callout-lock"),
+    ("🔑", "callout-key"),
+    ("🎯", "callout-goal"),
+    ("🧘", "callout-calm"),
+    ("🚑", "callout-rescue"),
+]
+
+def inject_callout_classes(html: str) -> str:
+    def _tag(m):
+        inner = m.group(1)
+        head = inner[:180]
+        for emoji, cls in CALLOUT_MAP:
+            if emoji in head:
+                return f'<blockquote class="{cls}">{inner}</blockquote>'
+        return m.group(0)
+    return re.sub(r"<blockquote>(.*?)</blockquote>", _tag, html, flags=re.S)
+
 def render_chapter(fn: str, idx: int) -> str:
     raw = (BASE / fn).read_text(encoding="utf-8")
-    body = markdown.markdown(preprocess(raw), extensions=MD_EXT, extension_configs=MD_CFG)
+    body = inject_callout_classes(markdown.markdown(preprocess(raw), extensions=MD_EXT, extension_configs=MD_CFG))
     return f'<section class="chapter" id="ch{idx:02d}">{body}</section>'
 
 
@@ -164,12 +188,15 @@ blockquote {
 }
 blockquote p { margin:4px 0; }
 blockquote p:first-child { font-weight:500; }
-blockquote:has(> p:first-child strong:contains("⚠")) { background:var(--amber-soft); border-right-color:var(--amber); }
-blockquote:has(> p:first-child strong:contains("🚨")) { background:var(--rose-soft); border-right-color:var(--rose); }
-blockquote:has(> p:first-child strong:contains("💡")) { background:var(--green-soft); border-right-color:var(--green); }
-blockquote:has(> p:first-child strong:contains("🔑")) { background:var(--green-soft); border-right-color:var(--green); }
-blockquote:has(> p:first-child strong:contains("🎯")) { background:var(--primary-soft); border-right-color:var(--primary); }
-blockquote:has(> p:first-child strong:contains("⭐")) { background:var(--accent-soft); border-right-color:var(--accent); }
+
+blockquote.callout-warn { background:var(--amber-soft); border-right-color:var(--amber); }
+blockquote.callout-tip { background:var(--green-soft); border-right-color:var(--green); }
+blockquote.callout-danger { background:var(--rose-soft); border-right-color:var(--rose); }
+blockquote.callout-lock { background:var(--rose-soft); border-right-color:var(--rose); }
+blockquote.callout-key { background:var(--green-soft); border-right-color:var(--green); }
+blockquote.callout-goal { background:var(--primary-soft); border-right-color:var(--primary); }
+blockquote.callout-calm { background:var(--green-soft); border-right-color:var(--green); }
+blockquote.callout-rescue { background:var(--rose-soft); border-right-color:var(--rose); }
 
 /* hr, details */
 hr { border:none; border-top:2px dashed var(--line); margin:22px 0; }
@@ -178,7 +205,7 @@ details { background:#f6faf8; border:1px solid var(--line); border-radius:10px;
 summary { cursor:pointer; font-weight:700; color:var(--green); }
 
 /* mermaid */
-.mermaid {
+.mermaid { direction:ltr;
   background:#fff; border:1px solid var(--line); border-radius:12px;
   padding:10px; margin:12px 0; text-align:center; page-break-inside:avoid;
   display:flex; justify-content:center;
@@ -189,7 +216,7 @@ del { color:var(--muted); }
 em { color:#134e4a; }
 """
 
-PYGMENTS_CSS = HtmlFormatter(style="default").get_style_defs(".codehilite")
+PYGMENTS_CSS = HtmlFormatter(style="monokai").get_style_defs(".codehilite")
 
 COVER = """
 <section class="cover">
@@ -201,6 +228,7 @@ COVER = """
     <span>Compose v2</span><span>Volumes</span><span>Deploy on VPS</span>
   </div>
   <div class="foot">۱۳ فصل · استک کامل Next.js + PostgreSQL + Prisma · تمرین با جواب · ۱۲ ارور کلاسیک</div>
+  <div style="margin-top:16px;font-size:10pt;opacity:.95;">تنظیم و گردآوری: <a href="https://mahdi-hp.ir/" style="color:#fff;font-weight:700;text-decoration:underline;">مهدی حیدرپور — mahdi-hp.ir</a></div>
 </section>
 """
 
@@ -236,8 +264,28 @@ def main():
     html = f"""<!DOCTYPE html>
 <html lang="fa" dir="rtl"><head><meta charset="utf-8"/>
 <title>دوره Docker</title>
-<style>{CSS}
-{PYGMENTS_CSS}
+<style>{PYGMENTS_CSS}
+{CSS}
+
+/* === High-contrast accessible dark code theme (WCAG AA/AAA on #0f172a) === */
+.codehilite, pre {{ background:#0f172a !important; color:#f1f5f9 !important; direction:ltr; text-align:left; }}
+.codehilite pre {{ background:#0f172a !important; color:#f1f5f9 !important; white-space:pre-wrap; word-break:break-word; }}
+.codehilite .hll {{ background-color:#1e293b !important; }}
+.codehilite .c,.codehilite .ch,.codehilite .cm,.codehilite .cp,.codehilite .cpf,.codehilite .c1,.codehilite .cs {{ color:#94a3b8 !important; font-style:italic; }}
+.codehilite .k,.codehilite .kc,.codehilite .kd,.codehilite .kn,.codehilite .kp,.codehilite .kr,.codehilite .ow {{ color:#fdba74 !important; font-weight:600; }}
+.codehilite .kt,.codehilite .nc,.codehilite .nn {{ color:#7dd3fc !important; }}
+.codehilite .nf,.codehilite .fm,.codehilite .nd {{ color:#fde047 !important; }}
+.codehilite .nb,.codehilite .bp,.codehilite .nv,.codehilite .vc,.codehilite .vg,.codehilite .vi,.codehilite .vm {{ color:#5eead4 !important; }}
+.codehilite .s,.codehilite .sa,.codehilite .sb,.codehilite .sc,.codehilite .dl,.codehilite .sd,.codehilite .s2,.codehilite .se,.codehilite .sh,.codehilite .si,.codehilite .sx,.codehilite .sr,.codehilite .s1,.codehilite .ss {{ color:#86efac !important; }}
+.codehilite .m,.codehilite .mb,.codehilite .mf,.codehilite .mh,.codehilite .mi,.codehilite .mo,.codehilite .il {{ color:#fda4af !important; }}
+.codehilite .nt {{ color:#f0abfc !important; }}
+.codehilite .na {{ color:#bae6fd !important; }}
+.codehilite .n,.codehilite .nx,.codehilite .nl,.codehilite .no,.codehilite .py {{ color:#f1f5f9 !important; }}
+.codehilite .o,.codehilite .p {{ color:#cbd5e1 !important; }}
+.codehilite .err {{ color:#fca5a5 !important; background:none !important; border:none !important; }}
+.codehilite .gd {{ color:#fca5a5 !important; background:rgba(248,113,113,0.12) !important; }}
+.codehilite .gi {{ color:#86efac !important; background:rgba(74,222,128,0.12) !important; }}
+
 </style></head>
 <body>{''.join(parts)}
 <script src="mermaid.min.js"></script>
